@@ -1,0 +1,6 @@
+@Smart_POS_Back_HostAddress = http://localhost:5099
+
+GET {{Smart_POS_Back_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
