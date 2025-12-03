@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="DataSourcePerFileMappings">
+    <file url="file://$APPLICATION_CONFIG_DIR$/consoles/db/62ac1506-1f83-4923-9be1-2856990c255e/console.sql" value="62ac1506-1f83-4923-9be1-2856990c255e" />
+    <file url="file://$PROJECT_DIR$/SmartPOS/BD POS.sql" value="62ac1506-1f83-4923-9be1-2856990c255e" />
+  </component>
+</project>
