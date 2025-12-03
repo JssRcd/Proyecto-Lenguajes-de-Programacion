@@ -9,10 +9,6 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// ============================================================
-// AQUÍ ESTABA EL ERROR: ESTAS LÍNEAS SON VITALES
-// ============================================================
-
 // Leer la cadena de conexión del appsettings.json
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 

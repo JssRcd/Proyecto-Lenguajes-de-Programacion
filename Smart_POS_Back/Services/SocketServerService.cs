@@ -12,14 +12,7 @@ public class SocketServerService : BackgroundService
     // Objeto para sincronización (Lock)
     private static readonly object _lockLog = new object();
 
-    // -----------------------------------------------------------------------
-    // CORRECCIÓN: Constructor VACÍO (o bórralo).
-    // NO pongas 'TcpListener listener' en los paréntesis.
-    // -----------------------------------------------------------------------
-    public SocketServerService()
-    {
-        // No necesitamos nada aquí por ahora.
-    }
+    
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -70,7 +63,8 @@ public class SocketServerService : BackgroundService
             while ((bytesRead = stream.Read(buffer, 0, buffer.Length)) != 0)
             {
                 string incoming = Encoding.UTF8.GetString(buffer, 0, bytesRead);
-                
+                // Usamos 'lock' aquí para asegurar que si dos clientes mandan mensajes
+                // al mismo tiempo, no se corrompa la escritura en la consola/log.
                 lock (_lockLog)
                 {
                     Console.ForegroundColor = ConsoleColor.Cyan;

@@ -16,43 +16,47 @@ public class VentasController : ControllerBase
         _context = context;
     }
 
-    // POST: api/ventas
-    // Recibe un JSON complejo con la venta y sus detalles
     [HttpPost]
     public async Task<ActionResult<Venta>> PostVenta(Venta venta)
     {
-        // Usamos una transacción para asegurar integridad (Requisito "Proceso Importante")
+        // Usamos transacción para que todo se guarde o nada se guarde
         using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
-            // 1. Guardar Venta (Encabezado)
             venta.Fecha = DateTime.Now;
-            _context.Ventas.Add(venta);
-            await _context.SaveChangesAsync(); // Esto genera el ID de la venta
 
-            // 2. Procesar Detalles y descontar Stock
+            // -------------------------------------------------------
+            // PASO 1: Validar Stock y Actualizar Productos (En Memoria)
+            // -------------------------------------------------------
             if (venta.Detalles != null)
             {
                 foreach (var detalle in venta.Detalles)
                 {
-                    detalle.VentaId = venta.Id; // Asignamos el ID generado arriba
-                    
-                    // Buscar producto para descontar stock
+                    // Buscamos el producto en la BD
                     var producto = await _context.Productos.FindAsync(detalle.ProductoId);
-                    if (producto == null) throw new Exception("Producto no existe");
+                    
+                    if (producto == null) 
+                        throw new Exception($"Producto con ID {detalle.ProductoId} no encontrado.");
                     
                     if (producto.Stock < detalle.Cantidad) 
-                        throw new Exception($"Stock insuficiente para {producto.Nombre}");
+                        throw new Exception($"Stock insuficiente para '{producto.Nombre}'. Disponible: {producto.Stock}");
 
-                    producto.Stock -= detalle.Cantidad; // Descontar stock
-                    _context.Entry(producto).State = EntityState.Modified;
+                    // Descontamos el stock (EF Core rastrea este cambio automáticamente)
+                    producto.Stock -= detalle.Cantidad;
                 }
-                
-                // Guardar los detalles
-                _context.DetalleVentas.AddRange(venta.Detalles);
-                await _context.SaveChangesAsync();
             }
 
+            // -------------------------------------------------------
+            // PASO 2: Agregar la Venta al Contexto
+            // -------------------------------------------------------
+            _context.Ventas.Add(venta);
+
+            // -------------------------------------------------------
+            // PASO 3: Guardar TODO en la Base de Datos (Un solo SaveChanges)
+            // -------------------------------------------------------
+            // Esto generará los INSERT de Venta, INSERT de Detalles y UPDATE de Productos
+            await _context.SaveChangesAsync();
+            
             // Confirmar transacción
             await transaction.CommitAsync();
 
@@ -60,17 +64,17 @@ public class VentasController : ControllerBase
         }
         catch (Exception ex)
         {
+            // Si algo falla (ej. sin stock), deshacemos todo
             await transaction.RollbackAsync();
-            return BadRequest($"Error en la venta: {ex.Message}");
+            return BadRequest($"Error procesando la venta: {ex.Message}");
         }
     }
     
-    // GET: api/ventas/5
     [HttpGet("{id}")]
     public async Task<ActionResult<Venta>> GetVenta(int id)
     {
         var venta = await _context.Ventas
-            .Include(v => v.Detalles)! // Incluir los detalles en la consulta
+            .Include(v => v.Detalles!)
             .ThenInclude(d => d.Producto)
             .FirstOrDefaultAsync(v => v.Id == id);
 
