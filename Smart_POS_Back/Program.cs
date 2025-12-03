@@ -1,23 +1,29 @@
-using Microsoft.EntityFrameworkCore;
-using Smart_POS_Back.Data;
-using Smart_POS_Back.Services;
-// Nota: Si te marca error en los 'using' de arriba es normal
-// porque aún no creamos las carpetas. Se arreglará en el siguiente paso.
+using Microsoft.EntityFrameworkCore; // <--- NECESARIO
+using Smart_POS_Back.Data;         // <--- NECESARIO
+using Smart_POS_Back.Services;     // <--- NECESARIO
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Agregar soporte para Controladores (IMPORTANTE para nuestra arquitectura)
+// 1. Agregar soporte para Controladores
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// 2. Configurar MySQL (Lo haremos funcionar en breve)
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-// Descomenta la siguiente línea cuando instalemos Pomelo y creemos AppDbContext:
-// builder.Services.AddDbContext<AppDbContext>(options => options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
+// ============================================================
+// AQUÍ ESTABA EL ERROR: ESTAS LÍNEAS SON VITALES
+// ============================================================
 
-// 3. Registrar el servicio de Sockets (Lo haremos funcionar en breve)
-// builder.Services.AddHostedService<SocketServerService>();
+// Leer la cadena de conexión del appsettings.json
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
+// Inyectar el contexto de la Base de Datos (MySQL)
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
+
+// Registrar el servicio de Sockets en segundo plano
+builder.Services.AddHostedService<SocketServerService>();
+
+// ============================================================
 
 var app = builder.Build();
 
@@ -29,8 +35,5 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseAuthorization();
-
-// Mapear los controladores que crearemos
 app.MapControllers();
-
 app.Run();

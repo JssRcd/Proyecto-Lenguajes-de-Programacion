@@ -6,39 +6,49 @@ namespace Smart_POS_Back.Services;
 
 public class SocketServerService : BackgroundService
 {
-    private TcpListener _listener;
-    private readonly int _port = 8888; // Puerto donde escuchará el socket
+    private TcpListener? _listener; // Puede ser nulo al inicio
+    private readonly int _port = 8888;
     
-    // REQUISITO: Sincronización. 
-    // Usamos este objeto para bloquear (lock) recursos compartidos y evitar conflictos entre hilos.
+    // Objeto para sincronización (Lock)
     private static readonly object _lockLog = new object();
+
+    // -----------------------------------------------------------------------
+    // CORRECCIÓN: Constructor VACÍO (o bórralo).
+    // NO pongas 'TcpListener listener' en los paréntesis.
+    // -----------------------------------------------------------------------
+    public SocketServerService()
+    {
+        // No necesitamos nada aquí por ahora.
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         try
         {
-            // Escuchar en cualquier IP de la máquina
+            // Creamos el Listener AQUÍ manualmente, no en el constructor
             _listener = new TcpListener(IPAddress.Any, _port);
             _listener.Start();
             
-            Console.WriteLine($"[Socket Server] Iniciado en puerto {_port}. Esperando clientes...");
+            Console.WriteLine($"[Socket Server] Iniciado en puerto {_port}");
 
-            // Bucle principal: Mantiene el servicio vivo
             while (!stoppingToken.IsCancellationRequested)
             {
-                // Esperar a que llegue un cliente (es asíncrono para no bloquear el servidor principal)
+                // Aceptamos cliente
                 var client = await _listener.AcceptTcpClientAsync(stoppingToken);
                 
-                // REQUISITO: Hilos.
-                // Por cada cliente que llega, lanzamos un Hilo (Thread) dedicado.
+                // Lanzamos hilo
                 Thread clientThread = new Thread(HandleClient);
-                clientThread.IsBackground = true; 
+                clientThread.IsBackground = true;
                 clientThread.Start(client);
             }
         }
+        catch (OperationCanceledException)
+        {
+            // Apagado normal
+        }
         catch (Exception ex)
         {
-            Console.WriteLine($"[Socket Server] Error crítico: {ex.Message}");
+            Console.WriteLine($"[Socket Error] {ex.Message}");
         }
         finally
         {
@@ -46,47 +56,40 @@ public class SocketServerService : BackgroundService
         }
     }
 
-    // Lógica que ejecuta cada hilo individualmente
-    private void HandleClient(object obj)
+    private void HandleClient(object? obj)
     {
-        TcpClient client = (TcpClient)obj;
+        if (obj is not TcpClient client) return;
+
         NetworkStream stream = client.GetStream();
         byte[] buffer = new byte[1024];
         int bytesRead;
-
-        // Identificador único para este hilo (para ver la multitarea en acción)
         int threadId = Thread.CurrentThread.ManagedThreadId;
 
         try
         {
-            // Leer mensajes del cliente mientras esté conectado
             while ((bytesRead = stream.Read(buffer, 0, buffer.Length)) != 0)
             {
-                string incomingMessage = Encoding.UTF8.GetString(buffer, 0, bytesRead);
+                string incoming = Encoding.UTF8.GetString(buffer, 0, bytesRead);
                 
-                // REQUISITO: Sincronización (lock).
-                // Si varios clientes mandan mensajes a la vez, el 'lock' asegura que 
-                // se escriban en la consola uno por uno, sin mezclarse.
                 lock (_lockLog)
                 {
                     Console.ForegroundColor = ConsoleColor.Cyan;
-                    Console.WriteLine($"[Hilo {threadId}] Mensaje Recibido: {incomingMessage}");
+                    Console.WriteLine($"[Hilo {threadId}] Recibido: {incoming}");
                     Console.ResetColor();
                 }
 
-                // Responder al cliente (Echo)
-                byte[] response = Encoding.UTF8.GetBytes($"Servidor recibió tu mensaje: {incomingMessage}");
+                // Echo de prueba
+                byte[] response = Encoding.UTF8.GetBytes("Recibido OK");
                 stream.Write(response, 0, response.Length);
             }
         }
-        catch (Exception ex)
+        catch
         {
-            Console.WriteLine($"[Hilo {threadId}] Error: {ex.Message}");
+            // Cliente desconectado abruptamente
         }
         finally
         {
             client.Close();
-            Console.WriteLine($"[Hilo {threadId}] Cliente desconectado.");
         }
     }
 }
